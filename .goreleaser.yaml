@@ -43,13 +43,3 @@ archives:
         formats: [zip]
 checksum:
   name_template: checksums.txt
-brews:
-  - name: freelancer-pp-cli
-    repository:
-      owner: fellowship-dev
-      name: homebrew-tap
-    homepage: "https://github.com/fellowship-dev/freelancer-pp-cli"
-    description: "Read-only subset of the public Freelancer.com REST API: the endpoints that answer without an OAuth token."
-    install: |
-      bin.install "freelancer-pp-cli"
-      bin.install "freelancer-pp-mcp"

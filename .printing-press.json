@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-25T21:59:53.193231617Z",
+  "generated_at": "2026-12-25T23:14:47.076876013Z",
   "printing_press_version": "4.36.2",
   "api_name": "freelancer",
   "display_name": "Freelancer.com",
@@ -38,6 +38,5 @@
       "grade": "A",
       "total": 93
     }
-  },
-  "validate_gate_failure": "govulncheck ./..."
+  }
 }

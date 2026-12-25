@@ -30,17 +30,26 @@ This is an unofficial tool. It is not affiliated with or endorsed by Freelancer.
 
 ## Install
 
-You need [Go 1.26.12 or newer](https://go.dev/dl/).
+Download the archive for your system from the [latest release](https://github.com/fellowship-dev/freelancer-pp-cli/releases/latest), check it against `checksums.txt`, and put the two binaries on your `PATH`:
+
+```bash
+tar -xzf freelancer-pp-cli_0.1.0_darwin_arm64.tar.gz
+shasum -a 256 freelancer-pp-cli_0.1.0_darwin_arm64.tar.gz   # compare with checksums.txt
+./freelancer-pp-cli --version
+./freelancer-pp-cli doctor
+```
+
+Archives exist for macOS (arm64, amd64), Linux (amd64, arm64) and Windows (amd64, arm64). Each holds `freelancer-pp-cli` and `freelancer-pp-mcp`, an MCP server with the same read-only commands as tools.
+
+Or build from source with [Go 1.26.12 or newer](https://go.dev/dl/):
 
 ```bash
 git clone https://github.com/fellowship-dev/freelancer-pp-cli.git
 cd freelancer-pp-cli
 make build            # writes bin/freelancer-pp-cli
+make build-mcp        # writes bin/freelancer-pp-mcp
 make test
-./bin/freelancer-pp-cli doctor
 ```
-
-`make build-mcp` builds `bin/freelancer-pp-mcp`, an MCP server with the same read-only commands as tools.
 
 ## Examples
 
