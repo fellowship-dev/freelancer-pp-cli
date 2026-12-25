@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-12-25)
+
+- Release archives now carry `LICENSE`, `NOTICE`, `README.md` and `CHANGELOG.md`, as Apache-2.0 asks.
+
 ## 0.1.0 (2026-12-25)
 
 - Printed with CLI Printing Press (main at c13333ac, after 4.36.2) from a hand-written OpenAPI description of the Freelancer.com endpoints that answer without a token.
