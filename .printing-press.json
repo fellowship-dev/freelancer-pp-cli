@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-12-25T21:59:53.193231617Z",
+  "printing_press_version": "4.36.2",
+  "api_name": "freelancer",
+  "display_name": "Freelancer.com",
+  "cli_name": "freelancer-pp-cli",
+  "creator": {
+    "name": "fellowship-dev"
+  },
+  "owner": "fellowship-dev",
+  "printer_name": "fellowship-dev",
+  "spec_url": "https://developers.freelancer.com",
+  "spec_path": "spec.json",
+  "spec_format": "openapi3",
+  "spec_source": "docs",
+  "spec_checksum": "sha256:b4871bafd04e03286759fdc065d7d6e439ddbaae9e8dfe7e5ea6dc110fbf40a8",
+  "run_id": "20261225-212308",
+  "category": "developer-tools",
+  "description": "Read-only subset of the public Freelancer.com REST API: the endpoints that answer without an OAuth token.",
+  "mcp_binary": "freelancer-pp-mcp",
+  "mcp_tool_count": 15,
+  "mcp_public_tool_count": 15,
+  "mcp_ready": "full",
+  "api_version": "0.1",
+  "auth_type": "none",
+  "verify": {
+    "mode": "mock",
+    "pass_rate": 100,
+    "passed": 43,
+    "total": 43,
+    "data_pipeline": true,
+    "verdict": "PASS"
+  },
+  "scorecard": {
+    "steinberger": {
+      "percentage": 93,
+      "grade": "A",
+      "total": 93
+    }
+  },
+  "validate_gate_failure": "govulncheck ./..."
+}
