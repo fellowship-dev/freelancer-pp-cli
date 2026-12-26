@@ -574,6 +574,33 @@ func syncResource(ctx context.Context, c interface {
 	sortValue := syncResourceSortValue(resource)
 	sortField := syncResourceSortField(resource)
 	sortEffective := false
+	if missing := unfilledRequiredSyncQueryParams(resource, userParams, syncConditionalQueryParams(resource, pageSize, cursor, effectiveSince, sortValue)); len(missing) > 0 {
+		if !humanFriendly {
+			payload := struct {
+				Event    string   `json:"event"`
+				Resource string   `json:"resource"`
+				Reason   string   `json:"reason"`
+				Keys     []string `json:"keys"`
+				Message  string   `json:"message"`
+			}{
+				Event:    "sync_warning",
+				Resource: resource,
+				Reason:   "missing_required_params",
+				Keys:     missing,
+				Message:  fmt.Sprintf("required query params %s are unknown; resource skipped", strings.Join(missing, ", ")),
+			}
+			payloadJSON, _ := json.Marshal(payload)
+			fmt.Fprintf(syncEvents, "%s\n", payloadJSON)
+		} else {
+			fmt.Fprintf(os.Stderr, "  %s skipped (missing required query params: %s)\n",
+				resource, strings.Join(missing, ", "))
+		}
+		return syncResult{
+			Resource: resource,
+			Warn:     fmt.Errorf("%w for %s: %s", errMissingRequiredQueryParams, resource, strings.Join(missing, ", ")),
+			Duration: time.Since(started),
+		}
+	}
 	// Preflight skips must preserve readiness. Once requests can run, mark
 	// the attempt incomplete without moving the persisted resume boundary.
 	// Bind here, not at the read above, so a skipped resource does not drop
@@ -1446,6 +1473,52 @@ func syncResourceSinceParam(resource string) string {
 	return ""
 }
 
+var errMissingRequiredQueryParams = errors.New("missing required query params")
+
+func syncResourceRequiredQueryParams(resource string) []string {
+	switch resource {
+	case "users":
+		return []string{
+			"users[]",
+		}
+	}
+	return nil
+}
+
+func unfilledRequiredSyncQueryParams(resource string, userParams *syncUserParams, filled map[string]string) []string {
+	required := syncResourceRequiredQueryParams(resource)
+	if len(required) == 0 {
+		return nil
+	}
+	params := map[string]string{}
+	for name, value := range filled {
+		if strings.TrimSpace(value) != "" {
+			params[name] = value
+		}
+	}
+	userParams.applyTo(resource, params, false)
+	var missing []string
+	for _, name := range required {
+		if strings.TrimSpace(params[name]) == "" {
+			missing = append(missing, name)
+		}
+	}
+	return missing
+}
+
+func syncConditionalQueryParams(resource string, pageSize paginationDefaults, cursor, effectiveSince, sortValue string) map[string]string {
+	filled := map[string]string{}
+	// Filled exactly when the page loop will send the cursor, including 0.
+	seedSyncPageCursor(filled, pageSize, cursor)
+	if sinceParam := syncResourceSinceParam(resource); sinceParam != "" && strings.TrimSpace(effectiveSince) != "" {
+		filled[sinceParam] = effectiveSince
+		if sortParam := syncResourceSortParam(resource); sortParam != "" && strings.TrimSpace(sortValue) != "" {
+			filled[sortParam] = sortValue
+		}
+	}
+	return filled
+}
+
 // syncResourceSortParam and syncResourceSortValue describe a spec-declared
 // ascending last-modified ordering. Sync adds them only when it sends a since
 // filter, because applying a sort to a full sync can change API behavior and
@@ -2313,8 +2386,6 @@ func upsertSingleObject(db *store.Store, resource string, data json.RawMessage) 
 	switch resource {
 	case "common":
 		return db.UpsertCommon(data)
-	case "contests":
-		return db.UpsertContests(data)
 	case "projects":
 		return db.UpsertProjects(data)
 	case "users":
@@ -2415,8 +2486,6 @@ func parseRestSyncTimestamp(value string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// A plain `sync` copies the open projects and the small reference lists that
-// give them meaning. Other resources stay available through --resources.
 func defaultSyncResources() []string {
 	return []string{
 		"projects-0-1-projects-active",
@@ -3697,7 +3766,11 @@ func syncParamIsDateWindow(name string) bool {
 }
 
 func syncResourceHasDateWindow(resource string) bool {
-	_ = resource
+	for _, name := range syncResourceRequiredQueryParams(resource) {
+		if syncParamIsDateWindow(name) {
+			return true
+		}
+	}
 	return false
 }
 
@@ -3740,7 +3813,6 @@ func flatReconcileDef(resource string) flatReconcileDefT {
 // ReconcilePartition deletes only from the shared resources table.
 var reconcileTypedTables = map[string]string{
 	"common":   "common",
-	"contests": "contests",
 	"projects": "projects",
 	"users":    "users",
 }

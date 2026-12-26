@@ -79,7 +79,7 @@ func newContestsPromotedCmd(flags *rootFlags) *cobra.Command {
 					filtered, selectErr = filterFieldsChecked(filtered, flags.selectFields)
 					selectErr = selectErrorForDryRun(selectErr, flags, data)
 				} else if flags.compact {
-					filtered = compactFields(filtered, map[string]bool{"request_id": true, "status": true})
+					filtered = compactFields(filtered, map[string]bool{"status": true})
 				}
 				wrapped, wrapErr := wrapWithProvenance(filtered, prov)
 				if wrapErr != nil {
@@ -113,7 +113,7 @@ func newContestsPromotedCmd(flags *rootFlags) *cobra.Command {
 			}
 			liveMeta := map[string]any{"source": "live"}
 			applyListPageMetaMap(ctx, liveMeta)
-			return printOutputWithFlagsMeta(cmd.OutOrStdout(), formatData, flags, liveMeta, map[string]bool{"request_id": true, "status": true})
+			return printOutputWithFlagsMeta(cmd.OutOrStdout(), formatData, flags, liveMeta, map[string]bool{"status": true})
 		},
 	}
 	cmd.Flags().StringVar(&flagQuery, "query", "", "Free-text search")

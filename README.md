@@ -1,330 +1,216 @@
 # Freelancer.com CLI
 
-A read-only command-line tool for [Freelancer.com](https://www.freelancer.com): find fresh postings in one call, read a posting in full, and see how its bids arrived. It uses the public REST API and needs no account, no sign-in and no token.
+**Read Freelancer.com from the command line: fresh postings, one posting in full, and how its bids arrived. Read only, no account.**
 
-Made with [CLI Printing Press](https://github.com/mvanhorn/cli-printing-press) from a hand-written OpenAPI description of the endpoints that answer without a token (`spec.json`).
+A read-only CLI and MCP server over the public Freelancer.com REST API. It finds postings as they appear, applies a pass rule in one call, shows bid timing on a posting and keeps a local SQLite copy for offline search. It sends GET requests only and needs no sign-in or token.
 
-## What it does
+Learn more at [Freelancer.com](https://www.freelancer.com).
 
-| Command | What you get |
-|---|---|
-| `fresh` | Postings from the last N minutes that pass a rule you give: type, budget, a share of the average bid, payment verified, who may bid. One call. `--follow` keeps polling and prints each new match once. |
-| `find` | The same search and filters without a time window: query, skills, language, fixed or hourly, budget range, newest first. |
-| `project <id>` | One posting in full: description, budget, bid count and average, employer country, reviews and payment verification, and whether only Preferred Freelancers may bid. |
-| `bids <id>` | Every bid on a posting: amount, minutes after the posting, share of the average, the bidder's review count and rating, plus a summary. |
-| `sync`, then `search --data-source local` | A local SQLite copy of the open projects and skills, with full-text search offline. |
-| `projects …`, `users …`, `contests`, `common …` | The raw API endpoints, one command each. |
+Created by [@fellowship-dev](https://github.com/fellowship-dev) (fellowship-dev).
 
-Every command prints JSON when piped or with `--json`. `--select` picks fields, `--compact` shortens, `--dry-run` shows the request without sending it.
+## Install from this repository
 
-## It only reads
-
-- The tool has no command that bids, messages, posts a project or changes an account.
-- Every API client it builds, for the CLI and for the MCP server, is wrapped in a transport that refuses any request that is not `GET` or `HEAD` before a connection is opened (`internal/cli/readonly.go`, tested in `internal/cli/readonly_test.go`).
-- It does not sign in, and it stores no Freelancer credential.
-- Two optional features from the generator can send your own output to a place you name yourself: `--deliver webhook:<url>` and `feedback` with an endpoint you configure. Neither talks to Freelancer, and neither is on by default.
-
-## Terms
-
-This is an unofficial tool. It is not affiliated with or endorsed by Freelancer. Your use of Freelancer's API and data is governed by [Freelancer's terms](https://www.freelancer.com/about/terms) and the [API terms](https://developers.freelancer.com). Keep within the rate limit the API reports (200 calls a minute and 1,000 an hour, by its response headers on the day this was written); the client paces itself from those headers.
+Until this CLI is listed in the Printing Press library, the library installer in the next section does not resolve for it. Download the archive for your system from the [latest release](https://github.com/fellowship-dev/freelancer-pp-cli/releases/latest), check it against `checksums.txt`, and put `freelancer-pp-cli` and `freelancer-pp-mcp` on your `PATH`. To build from source (Go 1.26.12 or newer): `make build build-mcp`.
 
 ## Install
 
-Download the archive for your system from the [latest release](https://github.com/fellowship-dev/freelancer-pp-cli/releases/latest), check it against `checksums.txt`, and put the two binaries on your `PATH`:
+The recommended path installs both the `freelancer-pp-cli` binary and the `pp-freelancer` agent skill (Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot, and other agents supported by the upstream [`skills`](https://github.com/vercel-labs/skills) CLI) in one shot:
 
 ```bash
-tar -xzf freelancer-pp-cli_0.1.0_darwin_arm64.tar.gz
-shasum -a 256 freelancer-pp-cli_0.1.0_darwin_arm64.tar.gz   # compare with checksums.txt
-./freelancer-pp-cli --version
-./freelancer-pp-cli doctor
+npx -y @mvanhorn/printing-press-library install freelancer
 ```
 
-Archives exist for macOS (arm64, amd64), Linux (amd64, arm64) and Windows (amd64, arm64). Each holds `freelancer-pp-cli` and `freelancer-pp-mcp`, an MCP server with the same read-only commands as tools.
-
-Or build from source with [Go 1.26.12 or newer](https://go.dev/dl/):
+For CLI only (no skill):
 
 ```bash
-git clone https://github.com/fellowship-dev/freelancer-pp-cli.git
-cd freelancer-pp-cli
-make build            # writes bin/freelancer-pp-cli
-make build-mcp        # writes bin/freelancer-pp-mcp
-make test
+npx -y @mvanhorn/printing-press-library install freelancer --cli-only
 ```
 
-## Examples
-
-The output below is real, shortened to the first rows; bidder names and ids are blanked.
-
-### Postings from the last hour
+For skill only — installs the skill into the same agents as the default command above, but skips the CLI binary (use this to update or reinstall just the skill):
 
 ```bash
+npx -y @mvanhorn/printing-press-library install freelancer --skill-only
+```
+
+To constrain the skill install to one or more specific agents (repeatable — agent names match the [`skills`](https://github.com/vercel-labs/skills) CLI):
+
+```bash
+npx -y @mvanhorn/printing-press-library install freelancer --agent claude-code
+npx -y @mvanhorn/printing-press-library install freelancer --agent claude-code --agent codex
+```
+
+### Without Node (Go fallback)
+
+If `npx` isn't available (no Node, offline), install the CLI directly via Go (requires Go 1.26.12 or newer):
+
+```bash
+go install github.com/mvanhorn/printing-press-library/library/developer-tools/freelancer/cmd/freelancer-pp-cli@latest
+```
+
+This installs the CLI only — no skill.
+
+### Pre-built binary
+
+Download a pre-built binary for your platform from the [latest release](https://github.com/mvanhorn/printing-press-library/releases/tag/freelancer-current). On macOS, clear the Gatekeeper quarantine: `xattr -d com.apple.quarantine <binary>`. On Unix, mark it executable: `chmod +x <binary>`.
+
+<!-- pp-hermes-install-anchor -->
+## Install for Hermes
+
+Install the CLI binary first. The installer writes binaries to a per-user managed bin directory by default: `$HOME/.local/bin` on macOS/Linux and `%LOCALAPPDATA%\Programs\PrintingPress\bin` on Windows.
+
+```bash
+npx -y @mvanhorn/printing-press-library install freelancer --cli-only
+```
+
+Then install the focused Hermes skill.
+
+From the Hermes CLI:
+
+```bash
+hermes skills install mvanhorn/printing-press-library/cli-skills/pp-freelancer --force
+```
+
+Inside a Hermes chat session:
+
+```bash
+/skills install mvanhorn/printing-press-library/cli-skills/pp-freelancer --force
+```
+
+Restart the Hermes session or gateway if the newly installed skill is not visible immediately.
+
+## Install for OpenClaw
+Install both the CLI binary and the focused OpenClaw skill. The installer defaults binaries to a per-user bin directory (`$HOME/.local/bin` on macOS/Linux, `%LOCALAPPDATA%\Programs\PrintingPress\bin` on Windows):
+
+```bash
+npx -y @mvanhorn/printing-press-library install freelancer --agent openclaw
+```
+
+Restart the OpenClaw session or gateway if the newly installed skill is not visible immediately.
+
+## Use with Claude Desktop
+
+This CLI ships an [MCPB](https://github.com/modelcontextprotocol/mcpb) bundle — Claude Desktop's standard format for one-click MCP extension installs (no JSON config required).
+
+To install:
+
+1. Download the `.mcpb` for your platform from the [latest release](https://github.com/mvanhorn/printing-press-library/releases/tag/freelancer-current).
+2. Double-click the `.mcpb` file. Claude Desktop opens and walks you through the install.
+
+Requires Claude Desktop 1.0.0 or later. Pre-built bundles ship for macOS Apple Silicon (`darwin-arm64`) and Windows (`amd64`, `arm64`); for other platforms, use the manual config below.
+
+<details>
+<summary>Manual JSON config (advanced)</summary>
+
+If you can't use the MCPB bundle (older Claude Desktop, unsupported platform), install the MCP binary and configure it manually.
+
+
+```bash
+go install github.com/mvanhorn/printing-press-library/library/developer-tools/freelancer/cmd/freelancer-pp-mcp@latest
+```
+
+Add to your Claude Desktop config (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS, `%APPDATA%\Claude\claude_desktop_config.json` on Windows):
+
+```json
+{
+  "mcpServers": {
+    "freelancer": {
+      "command": "freelancer-pp-mcp"
+    }
+  }
+}
+```
+
+</details>
+
+### Remote MCP over HTTP
+
+`freelancer-pp-mcp --transport http` (or `PP_MCP_TRANSPORT=http`) serves streamable HTTP at `http://127.0.0.1:7777/mcp`. It refuses to start until `FREELANCER_MCP_HTTP_TOKEN` is set to at least 32 characters, and every request must send `Authorization: Bearer <token>`. The command below prints 64 hex characters and meets that minimum. Plain HTTP is allowed only on a loopback `--addr`; any other bind, including `:7777` (every interface), also needs `--tls-cert` and `--tls-key`. Requests with no `Origin` header are accepted, as are loopback origins (`localhost`, `127.0.0.1`, or `[::1]`, any port). Any other `Origin` is refused unless it is listed in `FREELANCER_MCP_HTTP_ALLOWED_ORIGINS`, a comma-separated list of `scheme://host[:port]` values with no path. That list is not a CORS policy; the server does not emit CORS headers. A reverse proxy on the same machine (Tailscale Funnel, cloudflared) forwards its public `Host` to the loopback listener; list those hostnames in `FREELANCER_MCP_HTTP_ALLOWED_HOSTS` (comma-separated bare hostnames, no scheme or port) or every proxied request gets `403 invalid Host header`. Loopback hosts are always accepted.
+
+```bash
+export FREELANCER_MCP_HTTP_TOKEN="$(openssl rand -hex 32)"
+freelancer-pp-mcp --transport http
+```
+
+Set `FREELANCER_MCP_READ_ONLY=1` (exactly `1`) to drop mirrored commands that are not marked read-only and make the raw execute tool refuse state-changing calls. Commands marked local-write, which write only this CLI's own learn store, stay available.
+
+## Read only
+
+- No command bids, messages, posts a project or changes an account. The spec holds `GET` paths only.
+- Every API client, in the CLI and in the MCP server, is wrapped in a transport that refuses any request that is not `GET` or `HEAD` before a connection is opened (`internal/cli/readonly.go`, tested in `internal/cli/readonly_test.go`).
+- It does not sign in and stores no Freelancer credential.
+- Two optional generator features can send your own output to a place you name: `--deliver webhook:<url>` and `feedback` with an endpoint you configure. Neither talks to Freelancer and neither is on by default.
+
+## Terms
+
+This is an unofficial tool, not affiliated with or endorsed by Freelancer. Your use of Freelancer's API and data is governed by [Freelancer's terms](https://www.freelancer.com/about/terms) and the [API terms](https://developers.freelancer.com). Keep within the rate limit the API reports in its response headers (200 calls a minute and 1,000 an hour when this was written).
+
+## Authentication
+
+No credential is needed. Every endpoint in this CLI answers without a token; endpoints that need one are left out.
+
+## Quick Start
+
+```bash
+# Postings from the last hour, newest first
 freelancer-pp-cli fresh --minutes 60 --json
+
+# One posting in full
+freelancer-pp-cli project 40883604 --json
+
+# Its bids and how fast they arrived
+freelancer-pp-cli bids 40883604 --json
+
 ```
 
-```json
-{
-  "generated_at": "2026-12-25T22:16:53Z",
-  "window_minutes": 60,
-  "fetched": 14,
-  "matched": 14,
-  "projects": [
-    {
-      "id": 40883592,
-      "title": "Assess Load-Bearing Bathroom Walls",
-      "url": "https://www.freelancer.com/projects/architecture/Assess-Load-Bearing-Bathroom-Walls",
-      "age_minutes": 2,
-      "posted_at": "2026-12-25T22:14:37Z",
-      "type": "fixed",
-      "currency": "USD",
-      "budget_min": 1500,
-      "budget_max": 3000,
-      "budget_max_usd": 3000,
-      "bid_count": 19,
-      "bid_avg": 1808.68,
-      "bid_avg_usd": 1808.68,
-      "payment_verified": false,
-      "employer_country": "United States",
-      "employer_reviews": 0,
-      "employer_rating": 0,
-      "preferred_freelancers_only": false,
-      "sealed": false,
-      "nda": false,
-      "qualification_required": false,
-      "language": "en",
-      "skills": [
-        "Building Architecture",
-        "Structural Engineering",
-        "Architecture"
-      ]
-    }
-  ]
-}
-```
+## Unique Features
 
-### A pass rule
+### Reading the board as it moves
+- **`fresh`** — List postings from the last N minutes, newest first, with age, bid count, average bid, budget and employer details, and keep only those that pass a rule: project type, budget range in USD, a share of the average bid, payment verified, bid count.
 
-Posted under 25 minutes ago, fixed price, budget up to 750 USD, 0.65 of the average bid between 60 and 250 USD, payment verified, bid count ignored:
+  _Use it to watch the board without a signed-in session; add --explain to see which check each posting failed._
+
+  ```bash
+  freelancer-pp-cli fresh --minutes 25 --type fixed --max-budget-usd 750 --payment-verified --json
+  ```
+- **`find`** — Search active postings by words, skills, language, type and budget with the same filters and output as fresh, without a time window.
+
+  _Use it when the question is about a topic instead of a moment._
+
+  ```bash
+  freelancer-pp-cli find --query "wordpress" --type fixed --limit 5 --json
+  ```
+- **`project`** — Show one posting with its description, budget, bid count and average, the employer's country, reviews and payment verification, and whether only Preferred Freelancers may bid.
+
+  _Use it to read a posting found by fresh or find before deciding anything._
+
+  ```bash
+  freelancer-pp-cli project 40883604 --json
+  ```
+- **`bids`** — List the bids on a posting with amount, minutes after posting and the bidder's reviews, plus average, median, lowest, highest, how many bids came in the first ten minutes and how many are sealed.
+
+  _Use it to see how contested a posting already is._
+
+  ```bash
+  freelancer-pp-cli bids 40883604 --json
+  ```
+
+## Recipes
+
+### Postings that pass a rule
 
 ```bash
-freelancer-pp-cli fresh --minutes 25 --type fixed --max-budget-usd 750 \
-  --avg-share 0.65 --share-min-usd 60 --share-max-usd 250 --payment-verified --json
+freelancer-pp-cli fresh --minutes 25 --type fixed --max-budget-usd 750 --avg-share 0.65 --share-min-usd 60 --share-max-usd 250 --payment-verified --json
 ```
 
-Only passing postings come back, each with `share_of_avg_usd`. Add `--explain` to get every posting in the window with `pass` and the checks it failed:
+Only passing postings come back; add --explain to see every posting with the checks it failed.
 
-```json
-{
-  "generated_at": "2026-12-25T22:16:54Z",
-  "window_minutes": 25,
-  "rule": {
-    "type": "fixed",
-    "max_budget_usd": 750,
-    "avg_share": 0.65,
-    "share_min_usd": 60,
-    "share_max_usd": 250,
-    "payment_verified": true
-  },
-  "fetched": 4,
-  "matched": 1,
-  "projects": [
-    {
-      "id": 40883592,
-      "title": "Assess Load-Bearing Bathroom Walls",
-      "age_minutes": 2,
-      "bid_avg_usd": 1808.68,
-      "share_of_avg_usd": 1175.64,
-      "payment_verified": false,
-      "pass": false,
-      "failed": [
-        "max_budget_usd",
-        "share_max_usd",
-        "payment_verified"
-      ]
-    },
-    {
-      "id": 40883596,
-      "title": "Commission Sales for Birth Charts",
-      "age_minutes": 6,
-      "bid_avg_usd": null,
-      "share_of_avg_usd": null,
-      "payment_verified": true,
-      "pass": false,
-      "failed": [
-        "avg_share_no_bids_yet"
-      ]
-    },
-    {
-      "id": 40883594,
-      "title": "Legal Thriller Marketing Expert",
-      "age_minutes": 7,
-      "bid_avg_usd": 345,
-      "share_of_avg_usd": 224.25,
-      "payment_verified": true,
-      "pass": true,
-      "failed": null
-    },
-    {
-      "id": 40873954,
-      "title": "High-End Photoshop Retoucher – Denim Texture Layering & Advanced Image Manipulation",
-      "age_minutes": 11,
-      "bid_avg_usd": 185.41,
-      "share_of_avg_usd": 120.52,
-      "payment_verified": false,
-      "pass": false,
-      "failed": [
-        "payment_verified"
-      ]
-    }
-  ]
-}
-```
-
-A posting with no bids yet has no average, so a rule with `--avg-share` holds it back as `avg_share_no_bids_yet` until the first bid arrives. Budgets and averages are compared in USD with the exchange rate the API returns for the posting's currency.
-
-### One posting in full
+### Search offline
 
 ```bash
-freelancer-pp-cli project 40883592 --json
+freelancer-pp-cli sync && freelancer-pp-cli search "laravel" --data-source local --json
 ```
 
-```json
-{
-  "id": 40883592,
-  "title": "Assess Load-Bearing Bathroom Walls",
-  "url": "https://www.freelancer.com/projects/architecture/Assess-Load-Bearing-Bathroom-Walls",
-  "age_minutes": 2,
-  "posted_at": "2026-12-25T22:14:37Z",
-  "type": "fixed",
-  "currency": "USD",
-  "budget_min": 1500,
-  "budget_max": 3000,
-  "budget_max_usd": 3000,
-  "bid_count": 19,
-  "bid_avg": 1808.68,
-  "bid_avg_usd": 1808.68,
-  "payment_verified": false,
-  "employer_country": "United States",
-  "employer_reviews": 0,
-  "employer_rating": 0,
-  "preferred_freelancers_only": false,
-  "sealed": false,
-  "nda": false,
-  "qualification_required": false,
-  "language": "en",
-  "skills": [
-    "Building Architecture",
-    "Structural Engineering",
-    "Architecture"
-  ],
-  "description": "I need an assessment of whether the first-floor bathroom walls can be removed or opened up without affecting the structural load of the house.\n\nThe home has a central second-floor hallway running west to east, with two bathrooms at the east …",
-  "status": "open",
-  "bid_period_days": 7,
-  "employer_city": "Ontario",
-  "hire_me": false
-}
-```
-
-### The bids on a posting
-
-```bash
-freelancer-pp-cli bids 40883592 --json
-```
-
-```json
-{
-  "bids": [
-    {
-      "bid_id": 0,
-      "bidder_id": 0,
-      "bidder": "bidder_1",
-      "bidder_country": "India",
-      "amount": null,
-      "amount_usd": null,
-      "amount_sealed": true,
-      "share_of_average": null,
-      "days": 7,
-      "minutes_after_posting": 0,
-      "bidder_reviews": 2,
-      "bidder_rating": 3.65,
-      "sponsored": false,
-      "highlighted": false,
-      "retracted": false
-    },
-    {
-      "bid_id": 0,
-      "bidder_id": 0,
-      "bidder": "bidder_2",
-      "bidder_country": "Ukraine",
-      "amount": 1500,
-      "amount_usd": 1500,
-      "amount_sealed": false,
-      "share_of_average": 0.83,
-      "days": 3,
-      "minutes_after_posting": 0,
-      "bidder_reviews": 3,
-      "bidder_rating": 5,
-      "sponsored": false,
-      "highlighted": false,
-      "retracted": false
-    }
-  ],
-  "posted_at": "2026-12-25T22:14:37Z",
-  "project_id": 40883592,
-  "summary": {
-    "average": 1808.68,
-    "bid_count_reported": 19,
-    "bids_in_first_10_min": 19,
-    "bids_read": 19,
-    "currency": "USD",
-    "first_bid_minutes": 0,
-    "highest": 2500,
-    "lowest": 1500,
-    "median": 1500,
-    "project_age_minutes": 2,
-    "sealed_bids": 9
-  },
-  "title": "Assess Load-Bearing Bathroom Walls"
-}
-```
-
-A bidder can seal a bid; the API then gives no amount (`amount_sealed: true`) and the bid is left out of the median, lowest and highest.
-
-### Search without a time window
-
-```bash
-freelancer-pp-cli find --query wordpress --type fixed --limit 5 --json
-freelancer-pp-cli projects search-jobs --query laravel --json     # skill ids for --skills
-freelancer-pp-cli find --skills 69 --languages es --max-budget-usd 500 --json
-```
-
-### A local copy with offline search
-
-```bash
-freelancer-pp-cli sync                                   # open projects, skills, categories, currencies
-freelancer-pp-cli search "shopify" --data-source local --json
-```
-
-## Endpoints
-
-All of these answered without a token when this was written. Paths are under `https://www.freelancer.com/api`.
-
-| Endpoint | Command | Token |
-|---|---|---|
-| `GET /projects/0.1/projects/active/` | `fresh`, `find`, `projects search-active` | none |
-| `GET /projects/0.1/projects/{id}/` | `project`, `projects get` | none |
-| `GET /projects/0.1/projects/{id}/bids/` | `bids`, `projects list-bids` | none |
-| `GET /projects/0.1/jobs/`, `/jobs/search/` | `projects list-jobs`, `projects search-jobs` | none |
-| `GET /projects/0.1/categories/`, `/budgets/`, `/currencies/` | `projects list-categories`, `list-budgets`, `list-currencies` | none |
-| `GET /projects/0.1/reviews/` | `projects list-reviews` | none |
-| `GET /users/0.1/users/{id}/`, `/users/directory/`, `/reputations/` | `users get`, `users search-freelancers`, `users get-reputations` | none |
-| `GET /contests/0.1/contests/active/` | `contests` | none |
-| `GET /common/0.1/countries/`, `/timezones/` | `common list-countries`, `common list-timezones` | none |
-| `GET /projects/0.1/bids/` (bids across projects) | not included | needs token |
-| `GET /users/0.1/self/` | not included | needs token |
-| `GET /messages/0.1/threads/` | not included | needs token |
-| Anything that writes (bid, message, post a project) | not included, and refused by the client | needs token |
-
-Without a token the API leaves out the employer's user id; `owner_info` still carries the employer's city, country, reviews and payment verification.
+Copy open projects and skills into SQLite, then search without the network.
 
 ## Usage
 
@@ -436,6 +322,32 @@ Manage users
 - **`freelancer-pp-cli users search-freelancers`** - Search the freelancer directory
 
 
+### bids
+
+
+- **`freelancer-pp-cli bids`** - List the bids on a posting with amount, minutes after posting and the bidder's reviews, plus average, median, lowest, highest, how many bids came in the first ten minutes and how many are sealed.
+
+
+### find
+
+
+- **`freelancer-pp-cli find`** - Search active postings by words, skills, language, type and budget with the same filters and output as fresh, without a time window.
+
+
+### fresh
+
+
+- **`freelancer-pp-cli fresh`** - List postings from the last N minutes, newest first, with age, bid count, average bid, budget and employer details, and keep only those that pass a rule: project type, budget range in USD, a share of the average bid, payment verified, bid count.
+
+
+### project
+
+
+- **`freelancer-pp-cli project`** - Show one posting with its description, budget, bid count and average, the employer's country, reviews and payment verification, and whether only Preferred Freelancers may bid.
+
+
+
+
 ### Self-learning loop
 
 This CLI caches per-question discovery so repeat queries skip the walk and structurally similar queries get answered via entity substitution. The loop also self-captures: every invocation is journaled locally, and failed-flag corrections plus fresh teaches surface as candidates on the next `recall` for confirm/reject judgment. Agents call `recall` before discovery and fire `teach &` after answering. See the `## Automatic learning` section in `SKILL.md` for the full protocol.
@@ -457,18 +369,18 @@ The local store's schema version stamp is one-way: once this version of `freelan
 
 ```bash
 # Human-readable table (default in terminal, JSON when piped)
-freelancer-pp-cli fresh --minutes 60 --json
+freelancer-pp-cli projects get mock-value
 
 # JSON for scripting and agents
-freelancer-pp-cli fresh --minutes 60 --json --json
+freelancer-pp-cli projects get mock-value --json
 # Filter to specific fields
-freelancer-pp-cli fresh --minutes 60 --json --json --select request_id,result,status
+freelancer-pp-cli projects get mock-value --json --select result,status
 
 # Dry run — show the request without sending
-freelancer-pp-cli fresh --minutes 60 --json --dry-run
+freelancer-pp-cli projects get mock-value --dry-run
 
 # Agent mode — JSON + compact + no prompts in one flag
-freelancer-pp-cli fresh --minutes 60 --json --agent
+freelancer-pp-cli projects get mock-value --agent
 ```
 
 `--csv` prefixes a leading `'` on cells and header keys that start with `=`, `+`, `-`, `@`, a tab, or a line break (including fullwidth `＝＋－＠`) so a spreadsheet does not run them as formulas. Plain signed numbers such as `-5` and `+2.5e3` are left unchanged.
@@ -485,7 +397,7 @@ This CLI is designed for AI agent consumption:
 - **Offline-friendly** - sync/search commands can use the local SQLite store when available
 - **Agent-safe by default** - no colors or formatting unless `--human-friendly` is set
 
-Exit codes: `0` success, `2` usage error, `3` not found, `5` API error, `7` rate limited or blocked, `8` async job submitted but not finished (rerun the printed recovery command; do not resubmit), `10` config error.
+Exit codes: `0` success, `2` usage error, `3` not found, `5` API error, `7` rate limited or blocked, `10` config error.
 
 ## Health Check
 
@@ -508,6 +420,15 @@ Static request headers can be configured under `headers`; per-command header ove
 - Check the resource ID is correct
 - Run the `list` command to see available items
 
----
+### API-specific
+- **HTTP 429 or a rate-limit message** — The public API allows about 200 calls a minute and 1,000 an hour. Wait and retry; raise --interval when using fresh --follow.
+- **A bid shows amount null** — The bid is sealed. It is counted in sealed_bids and left out of the price statistics.
+
+## Sources & Inspiration
+
+This CLI was built by studying these projects and resources:
+
+- [**freelancer-sdk-python**](https://github.com/freelancer/freelancer-sdk-python) — Python
+- [**Freelancer.com website and mobile apps**](https://www.freelancer.com)
 
 Generated by [CLI Printing Press](https://github.com/mvanhorn/cli-printing-press)

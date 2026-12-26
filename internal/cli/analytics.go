@@ -32,7 +32,7 @@ func newAnalyticsCmd(flags *rootFlags) *cobra.Command {
 Data must be synced first with the sync command.
 
 Null or missing --group-by values are JSON null. Table output labels them (none); a literal (none) value is quoted.`,
-		Example: "  # Count records by type\n  freelancer-pp-cli analytics --type common\n\n  # Group by a field\n  freelancer-pp-cli analytics --type common --group-by request_id\n\n  # Top 10 most frequent values\n  freelancer-pp-cli analytics --type common --group-by result --limit 10 --json",
+		Example: "  # Count records by type\n  freelancer-pp-cli analytics --type common\n\n  # Group by a field\n  freelancer-pp-cli analytics --type common --group-by result\n\n  # Top 10 most frequent values\n  freelancer-pp-cli analytics --type common --group-by status --limit 10 --json",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
 			if dbPath == "" {

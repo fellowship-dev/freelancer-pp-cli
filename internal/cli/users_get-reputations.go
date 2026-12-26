@@ -5,11 +5,9 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/spf13/cobra"
 )
@@ -20,19 +18,37 @@ func newUsersGetReputationsCmd(flags *rootFlags) *cobra.Command {
 	var flagJobHistory bool
 	var flagProjectStats bool
 	var flagAll bool
-	var flagWait bool
-	var flagWaitTimeout time.Duration
-	var flagWaitInterval time.Duration
 
 	cmd := &cobra.Command{
 		Use:         "get-reputations",
 		Aliases:     []string{"list"},
 		Short:       "Get reputation figures for one or more users",
-		Example:     "  freelancer-pp-cli users get-reputations",
+		Example:     "  freelancer-pp-cli users get-reputations --users 1",
 		Args:        cobra.NoArgs,
-		Annotations: map[string]string{"pp:endpoint": "users.get-reputations", "pp:method": "GET", "pp:path": "/users/0.1/reputations/", "mcp:read-only": "true"},
+		Annotations: map[string]string{"pp:endpoint": "users.get-reputations", "pp:method": "GET", "pp:path": "/users/0.1/reputations/", "mcp:read-only": "true", "pp:requires-input": "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := listPageContext(cmd.Context(), "")
+			// Bare invocation of a command with required input prints help
+			// instead of pflag's terse "required flag not set" error. Optional-
+			// only read commands fall through so a bare call still executes.
+			// Machine callers (--json/--agent, which sets asJSON) get a usage
+			// error + exit 2 instead of silent exit-0 help, so an incomplete
+			// invocation is never mistaken for success.
+			if !hasChangedLocalFlags(cmd) && len(args) == 0 && !flags.dryRun {
+				if flags.asJSON {
+					if printErr := printJSONFiltered(cmd.OutOrStdout(), map[string]any{
+						"error": "requires input",
+						"usage": cmd.CommandPath() + " --help",
+					}, flags); printErr != nil {
+						return printErr
+					}
+					return usageErr(fmt.Errorf("%q requires input; run %q for usage", cmd.CommandPath(), cmd.CommandPath()+" --help"))
+				}
+				return cmd.Help()
+			}
+			if !cmd.Flags().Changed("users") && flagUsers == "" && !requiredInputWaived() {
+				return dryRunValidationErr(cmd, flags, fmt.Errorf("required flag \"%s\" not set", "users"))
+			}
 			if cmd.Flags().Changed("role") {
 				allowedRole := []string{"freelancer", "employer"}
 				validRole := false
@@ -62,56 +78,6 @@ func newUsersGetReputationsCmd(flags *rootFlags) *cobra.Command {
 			if err != nil {
 				return classifyAPIError(cmd.OutOrStdout(), err, flags)
 			}
-			if asyncJobID := ExtractJobID(data, "request_id"); asyncJobID != "" {
-				asyncSubmittedAt := time.Now().UTC()
-				_ = RecordJob(JobRow{
-					JobID:          asyncJobID,
-					Resource:       "users",
-					Endpoint:       "get-reputations",
-					Status:         "submitted",
-					SubmittedAt:    asyncSubmittedAt,
-					StatusResource: "users",
-					StatusEndpoint: "get",
-				})
-				if flagWait {
-					ctx := cmd.Context()
-					if ctx == nil {
-						ctx = context.Background()
-					}
-					final, werr := WaitForJob(ctx, c, "/users/0.1/users/{user_id}/", asyncJobID, WaitOptions{
-						Interval: flagWaitInterval,
-						Timeout:  flagWaitTimeout,
-					})
-					if werr != nil {
-						// The job was accepted; only the wait failed. Keep the
-						// row "submitted" so `jobs get` still points at it, and
-						// hand back the ID plus the command that fetches the
-						// result instead of an error that invites a resubmit.
-						_ = RecordJob(JobRow{
-							JobID:          asyncJobID,
-							Resource:       "users",
-							Endpoint:       "get-reputations",
-							Status:         "submitted",
-							SubmittedAt:    asyncSubmittedAt,
-							StatusResource: "users",
-							StatusEndpoint: "get",
-							Error:          werr.Error(),
-						})
-						return asyncJobPendingErr(cmd, flags, asyncJobID, "freelancer-pp-cli jobs get "+asyncJobID, werr)
-					}
-					if b, merr := json.Marshal(final); merr == nil {
-						data = b
-					}
-					if st, _ := final["status"].(string); st != "" {
-						_ = RecordJob(JobRow{
-							JobID:    asyncJobID,
-							Resource: "users",
-							Endpoint: "get-reputations",
-							Status:   st,
-						})
-					}
-				}
-			}
 			outputData := collectionItemsForOutput(data, path)
 			// Print provenance to stderr for human-facing output only.
 			// Machine-format flags (--json, --csv, --compact, --quiet, --plain,
@@ -135,7 +101,7 @@ func newUsersGetReputationsCmd(flags *rootFlags) *cobra.Command {
 					filtered, selectErr = filterFieldsChecked(filtered, flags.selectFields)
 					selectErr = selectErrorForDryRun(selectErr, flags, data)
 				} else if flags.compact {
-					filtered = compactFields(filtered, map[string]bool{"request_id": true, "status": true})
+					filtered = compactFields(filtered, map[string]bool{"status": true})
 				}
 				wrapped, wrapErr := wrapWithProvenance(filtered, prov)
 				if wrapErr != nil {
@@ -170,7 +136,7 @@ func newUsersGetReputationsCmd(flags *rootFlags) *cobra.Command {
 			}
 			liveMeta := map[string]any{"source": "live"}
 			applyListPageMetaMap(ctx, liveMeta)
-			return printOutputWithFlagsMeta(cmd.OutOrStdout(), formatData, flags, liveMeta, map[string]bool{"request_id": true, "status": true})
+			return printOutputWithFlagsMeta(cmd.OutOrStdout(), formatData, flags, liveMeta, map[string]bool{"status": true})
 		},
 	}
 	cmd.Flags().StringVar(&flagUsers, "users", "", "User ids")
@@ -178,9 +144,6 @@ func newUsersGetReputationsCmd(flags *rootFlags) *cobra.Command {
 	cmd.Flags().BoolVar(&flagJobHistory, "job-history", false, "Include job history")
 	cmd.Flags().BoolVar(&flagProjectStats, "project-stats", false, "Include project statistics")
 	cmd.Flags().BoolVar(&flagAll, "all", false, "Fetch all pages")
-	cmd.Flags().BoolVar(&flagWait, "wait", false, "Block until the submitted job reaches a terminal status")
-	cmd.Flags().DurationVar(&flagWaitTimeout, "wait-timeout", 10*time.Minute, "Maximum duration to wait when --wait is set (0 = no timeout)")
-	cmd.Flags().DurationVar(&flagWaitInterval, "wait-interval", 2*time.Second, "Initial poll interval when --wait is set")
 
 	return cmd
 }

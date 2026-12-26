@@ -295,11 +295,18 @@ func isCobraUsageError(err error) bool {
 func newRootCmd(flags *rootFlags) *cobra.Command {
 	rootCmd := &cobra.Command{
 		Use:   "freelancer-pp-cli",
-		Short: `Manage Freelancer.com resources via the Freelancer.com API`,
-		Long: `Manage Freelancer.com resources via the Freelancer.com API.
+		Short: `Freelancer.com CLI — Read Freelancer.com from the command line: fresh postings, one posting in full, and how its bids arrived. Read only,…`,
+		Long: `Freelancer.com CLI — Read Freelancer.com from the command line: fresh postings, one posting in full, and how its bids arrived. Read only, no account.
 
-Add --agent to any command for JSON output + non-interactive mode.
-Run 'freelancer-pp-cli doctor' to verify connectivity.`,
+Highlights (not in the official API docs):
+  • fresh   List postings from the last N minutes, newest first, with age, bid count, average bid, budget and employer details, and keep only those that pass a rule: project type, budget range in USD, a share of…
+  • find   Search active postings by words, skills, language, type and budget with the same filters and output as fresh, without a time window.
+  • project   Show one posting with its description, budget, bid count and average, the employer's country, reviews and payment verification, and whether only Preferred Freelancers may bid.
+  • bids   List the bids on a posting with amount, minutes after posting and the bidder's reviews, plus average, median, lowest, highest, how many bids came in the first ten minutes and how many are sealed.
+
+Agent mode: add --agent to any command for JSON output + non-interactive mode.
+Health check: run 'freelancer-pp-cli doctor' to verify connectivity.
+See README.md or the bundled SKILL.md for recipes.`,
 		SilenceUsage: true,
 		Version:      version,
 	}
@@ -321,7 +328,7 @@ Run 'freelancer-pp-cli doctor' to verify connectivity.`,
 	rootCmd.PersistentFlags().BoolVar(&flags.noInput, "no-input", false, "Disable all interactive prompts (for CI/agents)")
 	rootCmd.PersistentFlags().StringVar(&flags.caCert, "ca-cert", "", "PEM CA bundle added to the system trust roots")
 	rootCmd.PersistentFlags().StringVar(&flags.tlsServerName, "tls-server-name", "", "DNS name to verify when the dialed host does not match the certificate")
-	rootCmd.PersistentFlags().StringVar(&flags.selectFields, "select", "", "Comma-separated fields to include in output (e.g. --select request_id,result,status)")
+	rootCmd.PersistentFlags().StringVar(&flags.selectFields, "select", "", "Comma-separated fields to include in output (e.g. --select result,status)")
 	rootCmd.PersistentFlags().BoolVar(&flags.yes, "yes", false, "Skip confirmation prompts (explicit confirmation for scripts)")
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable colored output")
 	rootCmd.PersistentFlags().BoolVar(&humanFriendly, "human-friendly", false, "Enable colored output and rich formatting")
@@ -466,7 +473,6 @@ Run 'freelancer-pp-cli doctor' to verify connectivity.`,
 	rootCmd.AddCommand(newProfileCmd(flags))
 	rootCmd.AddCommand(newFeedbackCmd(flags))
 	rootCmd.AddCommand(newWhichCmd(flags))
-	rootCmd.AddCommand(newJobsCmd(flags))
 	rootCmd.AddCommand(newExportCmd(flags))
 	rootCmd.AddCommand(newSearchCmd(flags))
 	rootCmd.AddCommand(newSyncCmd(flags))
@@ -491,6 +497,10 @@ Run 'freelancer-pp-cli doctor' to verify connectivity.`,
 	rootCmd.AddCommand(newTeachLookupCmd(flags))
 	rootCmd.AddCommand(newTeachPlaybookCmd(flags, learnCfg))
 	rootCmd.AddCommand(newPlaybookCmd(flags, learnCfg))
+	addNovelCommandIfAbsent(rootCmd, newNovelBidsCmd(flags))
+	addNovelCommandIfAbsent(rootCmd, newNovelFindCmd(flags))
+	addNovelCommandIfAbsent(rootCmd, newNovelFreshCmd(flags))
+	addNovelCommandIfAbsent(rootCmd, newNovelProjectCmd(flags))
 	for _, hook := range novelCommandHooks {
 		hook(rootCmd, flags)
 	}
@@ -511,10 +521,6 @@ Run 'freelancer-pp-cli doctor' to verify connectivity.`,
 	// future Args failure exit 2, while a RunE error that happens to
 	// say "accepts 1 arg(s)" stays a runtime exit.
 	wrapPositionalUsageErrors(rootCmd)
-	rootCmd.AddCommand(newFreshCmd(flags))
-	rootCmd.AddCommand(newFindCmd(flags))
-	rootCmd.AddCommand(newProjectCmd(flags))
-	rootCmd.AddCommand(newBidsCmd(flags))
 	return rootCmd
 }
 

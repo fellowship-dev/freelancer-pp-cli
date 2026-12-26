@@ -131,7 +131,7 @@ func buildAgentContext(rootCmd *cobra.Command) agentContext {
 		SchemaVersion: agentContextSchemaVersion,
 		CLI: agentContextCLI{
 			Name:        "freelancer-pp-cli",
-			Description: "Read-only subset of the public Freelancer.com REST API: the endpoints that answer without an OAuth token.",
+			Description: "Read Freelancer.com from the command line: fresh postings, one posting in full, and how its bids arrived. Read only, no account.",
 			Version:     rootCmd.Version,
 		},
 		Auth: agentContextAuth{

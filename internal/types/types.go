@@ -32,15 +32,13 @@ type Budget struct {
 }
 
 type CommonListCountriesResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type CommonListTimezonesResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type Contest struct {
@@ -55,9 +53,8 @@ type Contest struct {
 }
 
 type ContestsSearchActiveResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type Currency struct {
@@ -103,57 +100,48 @@ type Project struct {
 }
 
 type ProjectsGetResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type ProjectsListBidsResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type ProjectsListBudgetsResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type ProjectsListCategoriesResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type ProjectsListCurrenciesResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type ProjectsListJobsResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type ProjectsListReviewsResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type ProjectsSearchActiveResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type ProjectsSearchJobsResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type User struct {
@@ -171,19 +159,16 @@ type User struct {
 }
 
 type UsersGetReputationsResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type UsersGetResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }
 
 type UsersSearchFreelancersResponse struct {
-	RequestId string          `json:"request_id"`
-	Result    json.RawMessage `json:"result"`
-	Status    string          `json:"status"`
+	Result json.RawMessage `json:"result"`
+	Status string          `json:"status"`
 }

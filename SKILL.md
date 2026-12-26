@@ -1,6 +1,6 @@
 ---
 name: pp-freelancer
-description: "Printing Press CLI for Freelancer.com. Read-only subset of the public Freelancer.com REST API: the endpoints that answer without an OAuth token."
+description: "Read Freelancer.com from the command line: fresh postings, one posting in full, and how its bids arrived. Read only, no account. Trigger phrases: `new freelancer postings`, `freelancer.com projects`, `bids on a freelancer project`, `search freelancer jobs`."
 author: "fellowship-dev"
 license: "Apache-2.0"
 argument-hint: "<command> [args] | install cli|mcp"
@@ -20,7 +20,7 @@ metadata:
 
 ## Install from this repository
 
-This CLI is published from its own repository and is not listed in the Printing Press library, so the library installer and `go install` path in the next section do not resolve for it. Install it this way:
+Until this CLI is listed in the Printing Press library, the library installer and `go install` path in the next section do not resolve for it. Install it this way:
 
 1. Download the archive for the system from https://github.com/fellowship-dev/freelancer-pp-cli/releases/latest and check it against `checksums.txt`.
 2. Extract `freelancer-pp-cli` and `freelancer-pp-mcp` into a directory on `$PATH` (for example `$HOME/.local/bin`).
@@ -47,13 +47,49 @@ go install github.com/mvanhorn/printing-press-library/library/developer-tools/fr
 
 If `--version` reports "command not found" after install, the runtime cannot see the binary directory on `$PATH`. Do not proceed with skill commands until verification succeeds.
 
-Read-only subset of the public Freelancer.com REST API: the endpoints that answer without an OAuth token. Projects, bids, skills, employers, contests and reference data.
+A read-only CLI and MCP server over the public Freelancer.com REST API. It finds postings as they appear, applies a pass rule in one call, shows bid timing on a posting and keeps a local SQLite copy for offline search. It sends GET requests only and needs no sign-in or token.
 
-## When Not to Use This CLI
+## When to Use This CLI
 
-Do not activate this CLI for requests that require creating, updating, deleting, publishing, commenting, upvoting, inviting, ordering, sending messages, booking, purchasing, or changing remote state. This printed CLI exposes read-only commands for inspection, export, sync, and analysis.
+Use this CLI to read public Freelancer.com data: new postings, a posting's details, the bids on it, skills, categories and currencies. It cannot bid, message, post a project or change an account.
 
-`--ca-cert`, `FREELANCER_CA_CERT`, or `ca_cert` adds a PEM CA bundle to the system trust roots. `--tls-server-name`, `FREELANCER_TLS_SERVER_NAME`, or `tls_server_name` is the name checked against the certificate. Precedence is flag, then environment, then the config file. A config file other users can change does not supply these settings. `doctor` reports the trust in use and names the setting that fixes a chain or hostname failure.
+## Anti-triggers
+
+Do not use this CLI for:
+- Placing a bid, sending a message or posting a project: this CLI is read only.
+- Anything about your own Freelancer account: those endpoints need a token and are not included.
+
+## Unique Capabilities
+
+### Reading the board as it moves
+- **`fresh`** — List postings from the last N minutes, newest first, with age, bid count, average bid, budget and employer details, and keep only those that pass a rule: project type, budget range in USD, a share of the average bid, payment verified, bid count.
+
+  _Use it to watch the board without a signed-in session; add --explain to see which check each posting failed._
+
+  ```bash
+  freelancer-pp-cli fresh --minutes 25 --type fixed --max-budget-usd 750 --payment-verified --json
+  ```
+- **`find`** — Search active postings by words, skills, language, type and budget with the same filters and output as fresh, without a time window.
+
+  _Use it when the question is about a topic instead of a moment._
+
+  ```bash
+  freelancer-pp-cli find --query "wordpress" --type fixed --limit 5 --json
+  ```
+- **`project`** — Show one posting with its description, budget, bid count and average, the employer's country, reviews and payment verification, and whether only Preferred Freelancers may bid.
+
+  _Use it to read a posting found by fresh or find before deciding anything._
+
+  ```bash
+  freelancer-pp-cli project 40883604 --json
+  ```
+- **`bids`** — List the bids on a posting with amount, minutes after posting and the bidder's reviews, plus average, median, lowest, highest, how many bids came in the first ten minutes and how many are sealed.
+
+  _Use it to see how contested a posting already is._
+
+  ```bash
+  freelancer-pp-cli bids 40883604 --json
+  ```
 
 ## Command Reference
 
@@ -85,6 +121,32 @@ Do not activate this CLI for requests that require creating, updating, deleting,
 - `freelancer-pp-cli users search-freelancers` — Search the freelancer directory
 
 
+**bids**
+
+
+- `freelancer-pp-cli bids` — List the bids on a posting with amount, minutes after posting and the bidder's reviews, plus average, median, lowest, highest, how many bids came in the first ten minutes and how many are sealed.
+
+
+**find**
+
+
+- `freelancer-pp-cli find` — Search active postings by words, skills, language, type and budget with the same filters and output as fresh, without a time window.
+
+
+**fresh**
+
+
+- `freelancer-pp-cli fresh` — List postings from the last N minutes, newest first, with age, bid count, average bid, budget and employer details, and keep only those that pass a rule: project type, budget range in USD, a share of the average bid, payment verified, bid count.
+
+
+**project**
+
+
+- `freelancer-pp-cli project` — Show one posting with its description, budget, bid count and average, the employer's country, reviews and payment verification, and whether only Preferred Freelancers may bid.
+
+
+
+
 ### Finding the right command
 
 When you know what you want to do but not which command does it, ask the CLI directly:
@@ -95,9 +157,27 @@ freelancer-pp-cli which "<capability in your own words>"
 
 `which` resolves a natural-language capability query to the best matching runnable command. Curated features and promoted commands keep their descriptions as ranking boosts, and an exact command path or name outranks a fuzzy match. Exit code `0` means at least one match; exit code `2` means no confident match — fall back to `--help` or use a narrower query. `--json` (and other machine formats) keep that exit-2 contract and write `{"matches":[]}` on stdout so agents can inspect the envelope without treating a miss as success.
 
+## Recipes
+
+### Postings that pass a rule
+
+```bash
+freelancer-pp-cli fresh --minutes 25 --type fixed --max-budget-usd 750 --avg-share 0.65 --share-min-usd 60 --share-max-usd 250 --payment-verified --json
+```
+
+Only passing postings come back; add --explain to see every posting with the checks it failed.
+
+### Search offline
+
+```bash
+freelancer-pp-cli sync && freelancer-pp-cli search "laravel" --data-source local --json
+```
+
+Copy open projects and skills into SQLite, then search without the network.
+
 ## Auth Setup
 
-No authentication required.
+No credential is needed. Every endpoint in this CLI answers without a token; endpoints that need one are left out.
 
 Run `freelancer-pp-cli doctor` to verify setup.
 
@@ -116,7 +196,7 @@ Global format flags share one contract on promoted, novel, sync, and `--deliver`
 - **Filterable** — `--select` keeps a subset of fields. Dotted paths descend into nested structures; arrays traverse element-wise. Critical for keeping context small on verbose APIs:
 
   ```bash
-  freelancer-pp-cli projects get mock-value --agent --select request_id,result,status
+  freelancer-pp-cli projects get mock-value --agent --select result,status
   ```
 - **Previewable** — `--dry-run` shows the request without sending. A completed dry run exits 0 with `"success": true` and `"dry_run": true` and no HTTP `status`; validation failures still exit non-zero with `"success": false`.
 - **Offline-friendly** — sync/search commands can use the local SQLite store when available
@@ -214,20 +294,6 @@ freelancer-pp-cli profile delete briefing --yes
 
 Explicit flags always win over profile values; profile values win over defaults. `agent-context` lists all available profiles under `available_profiles` so introspecting agents discover them at runtime.
 
-## Async Jobs
-
-For endpoints that submit long-running work, the generator detects the submit-then-poll pattern (a `job_id`/`task_id`/`operation_id` field in the response plus a sibling status endpoint) and wires up three extra flags on the submitting command:
-
-| Flag | Purpose |
-|------|---------|
-| `--wait` | Block until the job reaches a terminal status instead of returning the job ID immediately |
-| `--wait-timeout` | Maximum wait duration (default 10m, 0 means no timeout) |
-| `--wait-interval` | Initial poll interval (default 2s; grows with exponential backoff up to 30s) |
-
-Use async submission without `--wait` when you want to fire-and-forget; use `--wait` when you want one command to return the finished artifact.
-
-If `--wait` times out or polling fails after the job was accepted, the command exits `8` and prints the job ID plus a recovery command that fetches the result. The job may still be running and may already be billed, so run the recovery command instead of resubmitting.
-
 ## Exit Codes
 
 | Code | Meaning |
@@ -237,7 +303,6 @@ If `--wait` times out or polling fails after the job was accepted, the command e
 | 3 | Resource not found |
 | 5 | API error (upstream issue) |
 | 7 | Rate limited or blocked by a firewall or bot challenge (back off; do not retry immediately) |
-| 8 | Async job submitted but not finished (run the printed recovery command; do not resubmit) |
 | 10 | Config error |
 
 ## Argument Parsing

@@ -5,11 +5,9 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/spf13/cobra"
 )
@@ -24,14 +22,11 @@ func newProjectsListReviewsCmd(flags *rootFlags) *cobra.Command {
 	var flagOffset string
 	var flagCompact bool
 	var flagAll bool
-	var flagWait bool
-	var flagWaitTimeout time.Duration
-	var flagWaitInterval time.Duration
 
 	cmd := &cobra.Command{
 		Use:         "list-reviews",
 		Short:       "List reviews given to users or left on projects",
-		Example:     "  freelancer-pp-cli projects list-reviews",
+		Example:     "  freelancer-pp-cli projects list-reviews --projects 40883604",
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{"pp:endpoint": "projects.list-reviews", "pp:method": "GET", "pp:path": "/projects/0.1/reviews/", "mcp:read-only": "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -75,56 +70,6 @@ func newProjectsListReviewsCmd(flags *rootFlags) *cobra.Command {
 			if err != nil {
 				return classifyAPIError(cmd.OutOrStdout(), err, flags)
 			}
-			if asyncJobID := ExtractJobID(data, "request_id"); asyncJobID != "" {
-				asyncSubmittedAt := time.Now().UTC()
-				_ = RecordJob(JobRow{
-					JobID:          asyncJobID,
-					Resource:       "projects",
-					Endpoint:       "list-reviews",
-					Status:         "submitted",
-					SubmittedAt:    asyncSubmittedAt,
-					StatusResource: "projects",
-					StatusEndpoint: "get",
-				})
-				if flagWait {
-					ctx := cmd.Context()
-					if ctx == nil {
-						ctx = context.Background()
-					}
-					final, werr := WaitForJob(ctx, c, "/projects/0.1/projects/{project_id}/", asyncJobID, WaitOptions{
-						Interval: flagWaitInterval,
-						Timeout:  flagWaitTimeout,
-					})
-					if werr != nil {
-						// The job was accepted; only the wait failed. Keep the
-						// row "submitted" so `jobs get` still points at it, and
-						// hand back the ID plus the command that fetches the
-						// result instead of an error that invites a resubmit.
-						_ = RecordJob(JobRow{
-							JobID:          asyncJobID,
-							Resource:       "projects",
-							Endpoint:       "list-reviews",
-							Status:         "submitted",
-							SubmittedAt:    asyncSubmittedAt,
-							StatusResource: "projects",
-							StatusEndpoint: "get",
-							Error:          werr.Error(),
-						})
-						return asyncJobPendingErr(cmd, flags, asyncJobID, "freelancer-pp-cli jobs get "+asyncJobID, werr)
-					}
-					if b, merr := json.Marshal(final); merr == nil {
-						data = b
-					}
-					if st, _ := final["status"].(string); st != "" {
-						_ = RecordJob(JobRow{
-							JobID:    asyncJobID,
-							Resource: "projects",
-							Endpoint: "list-reviews",
-							Status:   st,
-						})
-					}
-				}
-			}
 			outputData := collectionItemsForOutput(data, path)
 			// Print provenance to stderr for human-facing output only.
 			// Machine-format flags (--json, --csv, --compact, --quiet, --plain,
@@ -148,7 +93,7 @@ func newProjectsListReviewsCmd(flags *rootFlags) *cobra.Command {
 					filtered, selectErr = filterFieldsChecked(filtered, flags.selectFields)
 					selectErr = selectErrorForDryRun(selectErr, flags, data)
 				} else if flags.compact {
-					filtered = compactFields(filtered, map[string]bool{"request_id": true, "status": true})
+					filtered = compactFields(filtered, map[string]bool{"status": true})
 				}
 				wrapped, wrapErr := wrapWithProvenance(filtered, prov)
 				if wrapErr != nil {
@@ -183,7 +128,7 @@ func newProjectsListReviewsCmd(flags *rootFlags) *cobra.Command {
 			}
 			liveMeta := map[string]any{"source": "live"}
 			applyListPageMetaMap(ctx, liveMeta)
-			return printOutputWithFlagsMeta(cmd.OutOrStdout(), formatData, flags, liveMeta, map[string]bool{"request_id": true, "status": true})
+			return printOutputWithFlagsMeta(cmd.OutOrStdout(), formatData, flags, liveMeta, map[string]bool{"status": true})
 		},
 	}
 	cmd.Flags().StringVar(&flagToUsers, "to-users", "", "Users who received the reviews")
@@ -195,9 +140,6 @@ func newProjectsListReviewsCmd(flags *rootFlags) *cobra.Command {
 	cmd.Flags().StringVar(&flagOffset, "offset", "", "Number of results to skip")
 	cmd.Flags().BoolVar(&flagCompact, "compact", false, "Leave null and empty fields out of the response")
 	cmd.Flags().BoolVar(&flagAll, "all", false, "Fetch all pages")
-	cmd.Flags().BoolVar(&flagWait, "wait", false, "Block until the submitted job reaches a terminal status")
-	cmd.Flags().DurationVar(&flagWaitTimeout, "wait-timeout", 10*time.Minute, "Maximum duration to wait when --wait is set (0 = no timeout)")
-	cmd.Flags().DurationVar(&flagWaitInterval, "wait-interval", 2*time.Second, "Initial poll interval when --wait is set")
 
 	return cmd
 }

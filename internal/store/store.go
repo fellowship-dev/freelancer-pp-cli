@@ -533,13 +533,8 @@ func (s *Store) backfillColumns(ctx context.Context, conn *sql.Conn) error {
 		// Pre-v14 playbook rows have no surface. Default cli so existing
 		// notes stay on the trusted recall fields.
 		{table: "learning_playbooks", column: "ingress_surface", decl: "TEXT NOT NULL DEFAULT 'cli'"},
-		{table: "common", column: "request_id", decl: "TEXT"},
 		{table: "common", column: "status", decl: "TEXT"},
-		{table: "contests", column: "request_id", decl: "TEXT"},
-		{table: "contests", column: "status", decl: "TEXT"},
-		{table: "projects", column: "request_id", decl: "TEXT"},
 		{table: "projects", column: "status", decl: "TEXT"},
-		{table: "users", column: "request_id", decl: "TEXT"},
 		{table: "users", column: "status", decl: "TEXT"},
 		{table: "sync_state", column: "last_cursor", decl: "TEXT"},
 		{table: "sync_state", column: "last_synced_at", decl: "DATETIME"},
@@ -768,34 +763,20 @@ func (s *Store) migrate(ctx context.Context) error {
 			"id" TEXT PRIMARY KEY,
 			"data" JSON NOT NULL,
 			"synced_at" DATETIME DEFAULT CURRENT_TIMESTAMP,
-			"request_id" TEXT,
 			"status" TEXT
 		)`,
-		`CREATE INDEX IF NOT EXISTS "idx_common_request_id" ON "common"("request_id")`,
-		`CREATE TABLE IF NOT EXISTS "contests" (
-			"id" TEXT PRIMARY KEY,
-			"data" JSON NOT NULL,
-			"synced_at" DATETIME DEFAULT CURRENT_TIMESTAMP,
-			"request_id" TEXT,
-			"status" TEXT
-		)`,
-		`CREATE INDEX IF NOT EXISTS "idx_contests_request_id" ON "contests"("request_id")`,
 		`CREATE TABLE IF NOT EXISTS "projects" (
 			"id" TEXT PRIMARY KEY,
 			"data" JSON NOT NULL,
 			"synced_at" DATETIME DEFAULT CURRENT_TIMESTAMP,
-			"request_id" TEXT,
 			"status" TEXT
 		)`,
-		`CREATE INDEX IF NOT EXISTS "idx_projects_request_id" ON "projects"("request_id")`,
 		`CREATE TABLE IF NOT EXISTS "users" (
 			"id" TEXT PRIMARY KEY,
 			"data" JSON NOT NULL,
 			"synced_at" DATETIME DEFAULT CURRENT_TIMESTAMP,
-			"request_id" TEXT,
 			"status" TEXT
 		)`,
-		`CREATE INDEX IF NOT EXISTS "idx_users_request_id" ON "users"("request_id")`,
 	}
 
 	// Run every migration — including the column backfill and the
@@ -2420,7 +2401,6 @@ func (s *Store) ListScan(resourceType string, fn func(id string, data json.RawMe
 // generic count); do not cache that comparison.
 var typedListTableByResource = map[string]string{
 	"common":   "common",
-	"contests": "contests",
 	"projects": "projects",
 	"users":    "users",
 }
@@ -3401,13 +3381,12 @@ func extendedJSONIDMapString(object map[string]any) string {
 // domain inserts per item without opening a per-item transaction.
 func (s *Store) upsertCommonTx(tx *sql.Tx, id string, obj map[string]any, data json.RawMessage) error {
 	if _, err := tx.Exec(
-		`INSERT INTO "common" ("id", "data", "synced_at", "request_id", "status")
-		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT("id") DO UPDATE SET "data" = excluded."data", "synced_at" = excluded."synced_at", "request_id" = excluded."request_id", "status" = excluded."status"`,
+		`INSERT INTO "common" ("id", "data", "synced_at", "status")
+		 VALUES (?, ?, ?, ?)
+		 ON CONFLICT("id") DO UPDATE SET "data" = excluded."data", "synced_at" = excluded."synced_at", "status" = excluded."status"`,
 		id,
 		string(data),
 		time.Now().UTC().Format(time.RFC3339),
-		lookupFieldValue(obj, "request_id"),
 		lookupFieldValue(obj, "status"),
 	); err != nil {
 		return fmt.Errorf("insert into common: %w", err)
@@ -3452,64 +3431,6 @@ func (s *Store) UpsertCommon(data json.RawMessage) error {
 	return tx.Commit()
 }
 
-// upsertContestsTx writes the per-resource domain-table portion of a
-// contests upsert inside an existing transaction. The caller is
-// responsible for the generic resources insert (via upsertGenericResourceTx)
-// and for committing the tx. Splitting this out lets UpsertBatch dispatch
-// domain inserts per item without opening a per-item transaction.
-func (s *Store) upsertContestsTx(tx *sql.Tx, id string, obj map[string]any, data json.RawMessage) error {
-	if _, err := tx.Exec(
-		`INSERT INTO "contests" ("id", "data", "synced_at", "request_id", "status")
-		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT("id") DO UPDATE SET "data" = excluded."data", "synced_at" = excluded."synced_at", "request_id" = excluded."request_id", "status" = excluded."status"`,
-		id,
-		string(data),
-		time.Now().UTC().Format(time.RFC3339),
-		lookupFieldValue(obj, "request_id"),
-		lookupFieldValue(obj, "status"),
-	); err != nil {
-		return fmt.Errorf("insert into contests: %w", err)
-	}
-
-	return nil
-}
-
-// UpsertContests inserts or updates a contests record with domain-specific columns.
-func (s *Store) UpsertContests(data json.RawMessage) error {
-	obj, err := DecodeJSONObject(data)
-	if err != nil {
-		return fmt.Errorf("unmarshaling contests: %w", err)
-	}
-
-	id := ResolveStorageID("contests", obj)
-	if id == "" {
-		return fmt.Errorf("missing id for contests")
-	}
-	storageID := resourceStorageID("contests", id, obj)
-
-	s.lockForWrite()
-	defer s.unlockAfterWrite()
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	data = s.mergeIncomingResourceData(tx, "contests", storageID, data)
-	if merged, err := DecodeJSONObject(data); err == nil {
-		obj = merged
-	}
-
-	if err := s.upsertGenericResourceTx(tx, "contests", storageID, data); err != nil {
-		return err
-	}
-	if err := s.upsertContestsTx(tx, storageID, obj, data); err != nil {
-		return err
-	}
-
-	return tx.Commit()
-}
-
 // upsertProjectsTx writes the per-resource domain-table portion of a
 // projects upsert inside an existing transaction. The caller is
 // responsible for the generic resources insert (via upsertGenericResourceTx)
@@ -3517,13 +3438,12 @@ func (s *Store) UpsertContests(data json.RawMessage) error {
 // domain inserts per item without opening a per-item transaction.
 func (s *Store) upsertProjectsTx(tx *sql.Tx, id string, obj map[string]any, data json.RawMessage) error {
 	if _, err := tx.Exec(
-		`INSERT INTO "projects" ("id", "data", "synced_at", "request_id", "status")
-		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT("id") DO UPDATE SET "data" = excluded."data", "synced_at" = excluded."synced_at", "request_id" = excluded."request_id", "status" = excluded."status"`,
+		`INSERT INTO "projects" ("id", "data", "synced_at", "status")
+		 VALUES (?, ?, ?, ?)
+		 ON CONFLICT("id") DO UPDATE SET "data" = excluded."data", "synced_at" = excluded."synced_at", "status" = excluded."status"`,
 		id,
 		string(data),
 		time.Now().UTC().Format(time.RFC3339),
-		lookupFieldValue(obj, "request_id"),
 		lookupFieldValue(obj, "status"),
 	); err != nil {
 		return fmt.Errorf("insert into projects: %w", err)
@@ -3575,13 +3495,12 @@ func (s *Store) UpsertProjects(data json.RawMessage) error {
 // domain inserts per item without opening a per-item transaction.
 func (s *Store) upsertUsersTx(tx *sql.Tx, id string, obj map[string]any, data json.RawMessage) error {
 	if _, err := tx.Exec(
-		`INSERT INTO "users" ("id", "data", "synced_at", "request_id", "status")
-		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT("id") DO UPDATE SET "data" = excluded."data", "synced_at" = excluded."synced_at", "request_id" = excluded."request_id", "status" = excluded."status"`,
+		`INSERT INTO "users" ("id", "data", "synced_at", "status")
+		 VALUES (?, ?, ?, ?)
+		 ON CONFLICT("id") DO UPDATE SET "data" = excluded."data", "synced_at" = excluded."synced_at", "status" = excluded."status"`,
 		id,
 		string(data),
 		time.Now().UTC().Format(time.RFC3339),
-		lookupFieldValue(obj, "request_id"),
 		lookupFieldValue(obj, "status"),
 	); err != nil {
 		return fmt.Errorf("insert into users: %w", err)
@@ -4478,8 +4397,6 @@ func (s *Store) UpsertBatchDetailed(resourceType string, items []json.RawMessage
 		switch resourceType {
 		case "common":
 			typedErr = s.upsertCommonTx(tx, storageID, obj, item)
-		case "contests":
-			typedErr = s.upsertContestsTx(tx, storageID, obj, item)
 		case "projects":
 			typedErr = s.upsertProjectsTx(tx, storageID, obj, item)
 		case "users":

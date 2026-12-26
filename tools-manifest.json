@@ -1,7 +1,7 @@
 {
   "api_name": "freelancer",
   "base_url": "https://www.freelancer.com/api",
-  "description": "Read-only subset of the public Freelancer.com REST API: the endpoints that answer without an OAuth token.",
+  "description": "Read Freelancer.com from the command line: fresh postings, one posting in full, and how its bids arrived. Read only, no account.",
   "mcp_ready": "full",
   "http_transport": "standard",
   "auth": {
@@ -617,7 +617,7 @@
     },
     {
       "name": "users_get-reputations",
-      "description": "Get reputation figures for one or more users. Optional: users, role, job_history (plus 1 more). Returns the UsersGetReputationsResponse.",
+      "description": "Get reputation figures for one or more users. Required: users. Optional: role, job_history, project_stats. Returns the UsersGetReputationsResponse.",
       "method": "GET",
       "path": "/users/0.1/reputations/",
       "no_auth": true,
@@ -627,7 +627,8 @@
           "wire_name": "users[]",
           "type": "array",
           "location": "query",
-          "description": "User ids"
+          "description": "User ids",
+          "required": true
         },
         {
           "name": "role",

@@ -340,9 +340,6 @@
           "status": {
            "type": "string"
           },
-          "request_id": {
-           "type": "string"
-          },
           "result": {
            "type": "object",
            "properties": {
@@ -458,9 +455,6 @@
           "status": {
            "type": "string"
           },
-          "request_id": {
-           "type": "string"
-          },
           "result": {
            "$ref": "#/components/schemas/Project"
           }
@@ -547,9 +541,6 @@
          "type": "object",
          "properties": {
           "status": {
-           "type": "string"
-          },
-          "request_id": {
            "type": "string"
           },
           "result": {
@@ -655,9 +646,6 @@
           "status": {
            "type": "string"
           },
-          "request_id": {
-           "type": "string"
-          },
           "result": {
            "type": "array",
            "items": {
@@ -709,9 +697,6 @@
           "status": {
            "type": "string"
           },
-          "request_id": {
-           "type": "string"
-          },
           "result": {
            "type": "array",
            "items": {
@@ -744,9 +729,6 @@
          "type": "object",
          "properties": {
           "status": {
-           "type": "string"
-          },
-          "request_id": {
            "type": "string"
           },
           "result": {
@@ -822,9 +804,6 @@
           "status": {
            "type": "string"
           },
-          "request_id": {
-           "type": "string"
-          },
           "result": {
            "type": "object",
            "properties": {
@@ -862,9 +841,6 @@
          "type": "object",
          "properties": {
           "status": {
-           "type": "string"
-          },
-          "request_id": {
            "type": "string"
           },
           "result": {
@@ -994,9 +970,6 @@
           "status": {
            "type": "string"
           },
-          "request_id": {
-           "type": "string"
-          },
           "result": {
            "type": "object",
            "properties": {
@@ -1013,7 +986,8 @@
        }
       }
      }
-    }
+    },
+    "x-pp-example": "freelancer-pp-cli projects list-reviews --projects 40883604"
    }
   },
   "/users/0.1/users/{user_id}/": {
@@ -1099,9 +1073,6 @@
          "type": "object",
          "properties": {
           "status": {
-           "type": "string"
-          },
-          "request_id": {
            "type": "string"
           },
           "result": {
@@ -1217,9 +1188,6 @@
           "status": {
            "type": "string"
           },
-          "request_id": {
-           "type": "string"
-          },
           "result": {
            "type": "object",
            "properties": {
@@ -1259,7 +1227,8 @@
        }
       },
       "style": "form",
-      "explode": true
+      "explode": true,
+      "required": true
      },
      {
       "name": "role",
@@ -1301,9 +1270,6 @@
           "status": {
            "type": "string"
           },
-          "request_id": {
-           "type": "string"
-          },
           "result": {
            "type": "object"
           }
@@ -1312,7 +1278,8 @@
        }
       }
      }
-    }
+    },
+    "x-pp-example": "freelancer-pp-cli users get-reputations --users 1"
    }
   },
   "/contests/0.1/contests/active/": {
@@ -1404,9 +1371,6 @@
           "status": {
            "type": "string"
           },
-          "request_id": {
-           "type": "string"
-          },
           "result": {
            "type": "object",
            "properties": {
@@ -1446,9 +1410,6 @@
           "status": {
            "type": "string"
           },
-          "request_id": {
-           "type": "string"
-          },
           "result": {
            "type": "object",
            "properties": {
@@ -1486,9 +1447,6 @@
          "type": "object",
          "properties": {
           "status": {
-           "type": "string"
-          },
-          "request_id": {
            "type": "string"
           },
           "result": {

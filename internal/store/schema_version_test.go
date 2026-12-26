@@ -2253,7 +2253,6 @@ func TestMigrate_AddsColumnsOnUpgrade_Common(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"request_id",
 		"status",
 	} {
 		if !hasColumn[want] {
@@ -2261,88 +2260,13 @@ func TestMigrate_AddsColumnsOnUpgrade_Common(t *testing.T) {
 		}
 	}
 
-	for _, wantIdx := range []string{
-		"idx_common_request_id",
-	} {
+	for _, wantIdx := range []string{} {
 		var got string
 		if err := s.DB().QueryRow(
 			`SELECT name FROM sqlite_master WHERE type='index' AND name=?`,
 			wantIdx,
 		).Scan(&got); err != nil {
 			t.Fatalf("%s index missing from common after migrate: %v", wantIdx, err)
-		}
-	}
-}
-
-// TestMigrate_AddsColumnsOnUpgrade_Contests verifies that opening a
-// database created by an older binary succeeds and adds newly generated
-// columns before CREATE INDEX runs against the pre-existing table. Regression
-// coverage for parent_id upgrades and indexed generated columns.
-func TestMigrate_AddsColumnsOnUpgrade_Contests(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "data.db")
-
-	// Pre-create the DB with the older table shape: id, data, synced_at and
-	// none of the newer generated columns. user_version stays 0 (pre-gate).
-	raw, err := sql.Open("sqlite", dbPath)
-	if err != nil {
-		t.Fatalf("open raw: %v", err)
-	}
-	if _, err := raw.Exec(`CREATE TABLE "contests" (
-		id TEXT PRIMARY KEY,
-		data JSON NOT NULL,
-		synced_at DATETIME DEFAULT CURRENT_TIMESTAMP
-	)`); err != nil {
-		raw.Close()
-		t.Fatalf("create old table: %v", err)
-	}
-	raw.Close()
-
-	// Opening with the new binary must run CREATE INDEX statements without
-	// erroring on missing generated columns.
-	s, err := Open(dbPath)
-	if err != nil {
-		t.Fatalf("open upgraded db: %v", err)
-	}
-	defer s.Close()
-
-	// table_info hides generated columns; table_xinfo is the verify
-	// surface for VIRTUAL backfills such as bare_id.
-	rows, err := s.DB().Query(`SELECT name FROM pragma_table_xinfo(?)`, "contests")
-	if err != nil {
-		t.Fatalf("table_xinfo: %v", err)
-	}
-	defer rows.Close()
-
-	hasColumn := make(map[string]bool)
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			t.Fatalf("scan: %v", err)
-		}
-		hasColumn[name] = true
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("rows: %v", err)
-	}
-
-	for _, want := range []string{
-		"request_id",
-		"status",
-	} {
-		if !hasColumn[want] {
-			t.Fatalf("%s column missing from contests after migrate", want)
-		}
-	}
-
-	for _, wantIdx := range []string{
-		"idx_contests_request_id",
-	} {
-		var got string
-		if err := s.DB().QueryRow(
-			`SELECT name FROM sqlite_master WHERE type='index' AND name=?`,
-			wantIdx,
-		).Scan(&got); err != nil {
-			t.Fatalf("%s index missing from contests after migrate: %v", wantIdx, err)
 		}
 	}
 }
@@ -2399,7 +2323,6 @@ func TestMigrate_AddsColumnsOnUpgrade_Projects(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"request_id",
 		"status",
 	} {
 		if !hasColumn[want] {
@@ -2407,9 +2330,7 @@ func TestMigrate_AddsColumnsOnUpgrade_Projects(t *testing.T) {
 		}
 	}
 
-	for _, wantIdx := range []string{
-		"idx_projects_request_id",
-	} {
+	for _, wantIdx := range []string{} {
 		var got string
 		if err := s.DB().QueryRow(
 			`SELECT name FROM sqlite_master WHERE type='index' AND name=?`,
@@ -2472,7 +2393,6 @@ func TestMigrate_AddsColumnsOnUpgrade_Users(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"request_id",
 		"status",
 	} {
 		if !hasColumn[want] {
@@ -2480,9 +2400,7 @@ func TestMigrate_AddsColumnsOnUpgrade_Users(t *testing.T) {
 		}
 	}
 
-	for _, wantIdx := range []string{
-		"idx_users_request_id",
-	} {
+	for _, wantIdx := range []string{} {
 		var got string
 		if err := s.DB().QueryRow(
 			`SELECT name FROM sqlite_master WHERE type='index' AND name=?`,
@@ -2604,13 +2522,8 @@ func TestBackfillColumns_OneSnapshotPerOpen(t *testing.T) {
 	want := []struct{ table, column string }{
 		{"sync_state", "last_attempt_complete"},
 		{"sync_state", "scope_key"},
-		{"common", "request_id"},
 		{"common", "status"},
-		{"contests", "request_id"},
-		{"contests", "status"},
-		{"projects", "request_id"},
 		{"projects", "status"},
-		{"users", "request_id"},
 		{"users", "status"},
 	}
 	if len(want) < 2 {
@@ -2646,14 +2559,6 @@ func TestBackfillColumns_OneSnapshotPerOpen(t *testing.T) {
 	)`); err != nil {
 		raw.Close()
 		t.Fatalf("create old common: %v", err)
-	}
-	if _, err := raw.Exec(`CREATE TABLE "contests" (
-		id TEXT PRIMARY KEY,
-		data JSON NOT NULL,
-		synced_at DATETIME DEFAULT CURRENT_TIMESTAMP
-	)`); err != nil {
-		raw.Close()
-		t.Fatalf("create old contests: %v", err)
 	}
 	if _, err := raw.Exec(`CREATE TABLE "projects" (
 		id TEXT PRIMARY KEY,

@@ -254,8 +254,8 @@ func RegisterTools(s *server.MCPServer) {
 	)
 	s.AddTool(
 		mcplib.NewTool("users_get-reputations",
-			mcplib.WithDescription("Get reputation figures for one or more users. Optional: users, role, job_history (plus 1 more). Returns the UsersGetReputationsResponse."),
-			mcplib.WithArray("users", mcplib.Description("User ids")),
+			mcplib.WithDescription("Get reputation figures for one or more users. Required: users. Optional: role, job_history, project_stats. Returns the UsersGetReputationsResponse."),
+			mcplib.WithArray("users", mcplib.Required(), mcplib.Description("User ids")),
 			mcplib.WithString("role", mcplib.Description("Which reputation to return")),
 			mcplib.WithBoolean("job_history", mcplib.Description("Include job history")),
 			mcplib.WithBoolean("project_stats", mcplib.Description("Include project statistics")),
@@ -1484,6 +1484,23 @@ func toolResultJSON(v any) (*mcplib.CallToolResult, error) {
 	}
 	return mcplib.NewToolResultText(text), nil
 }
+func registeredCommandMirrorCapabilities(s *server.MCPServer, capabilities []map[string]string) []map[string]string {
+	registered := make([]map[string]string, 0, len(capabilities))
+	root := cli.RootCmd()
+	for _, capability := range capabilities {
+		toolName := cobratree.ToolNameForCommand(s, root, capability["cli_command"])
+		if toolName == "" {
+			continue
+		}
+		entry := s.GetTool(toolName)
+		if entry == nil || entry.Tool.Meta == nil || entry.Tool.Meta.AdditionalFields["pp:tenant-gate"] != "child-cli" {
+			continue
+		}
+		capability["mcp_tool"] = toolName
+		registered = append(registered, capability)
+	}
+	return registered
+}
 
 func handleContext(s *server.MCPServer) func(context.Context, mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
 	return func(ctx context.Context, req mcplib.CallToolRequest) (*mcplib.CallToolResult, error) {
@@ -1507,7 +1524,7 @@ func handleContextResult(s *server.MCPServer, _ context.Context, _ mcplib.CallTo
 	}
 	ctx := map[string]any{
 		"api":         "freelancer",
-		"description": "Read-only subset of the public Freelancer.com REST API: the endpoints that answer without an OAuth token.",
+		"description": "Read Freelancer.com from the command line: fresh postings, one posting in full, and how its bids arrived. Read only, no account.",
 		"archetype":   "project-management",
 		"tool_count":  len(s.ListTools()),
 		"paths":       paths,
@@ -1554,7 +1571,19 @@ func handleContextResult(s *server.MCPServer, _ context.Context, _ mcplib.CallTo
 			"Use the search tool for full-text search across all synced resources. Faster than iterating list endpoints.",
 			"Prefer sql/search over repeated API calls when the data is already synced.",
 		},
+		// Command-mirror capabilities are exposed through MCP by shelling out
+		// to the companion CLI binary.
+		"command_mirror_capabilities": registeredCommandMirrorCapabilities(s, []map[string]string{
+			{"name": "Fresh postings with a pass rule", "command": "fresh", "cli_command": "fresh", "description": "List postings from the last N minutes, newest first, with age, bid count, average bid, budget and employer details", "rationale": "The API has no 'new since' endpoint; this combines from_time", "via": "mcp-command-mirror"},
+			{"name": "Search open postings", "command": "find", "cli_command": "find", "description": "Search active postings by words, skills, language, type and budget with the same filters and output as fresh", "rationale": "One command over the active-projects endpoint with the projections already chosen.", "via": "mcp-command-mirror"},
+			{"name": "One posting in full", "command": "project", "cli_command": "project", "description": "Show one posting with its description, budget, bid count and average, the employer's country", "rationale": "The raw endpoint needs five projection flags to return these fields together.", "via": "mcp-command-mirror"},
+			{"name": "Bids on a posting, with timing", "command": "bids", "cli_command": "bids", "description": "List the bids on a posting with amount, minutes after posting and the bidder's reviews, plus average, median, lowest", "rationale": "Sealed bids come back with amount 0; they are counted and kept out of the price statistics.", "via": "mcp-command-mirror"},
+		}),
 		"playbook": []map[string]string{
+			{"topic": "Fresh postings with a pass rule", "insight": "The API has no 'new since' endpoint; this combines from_time, the undocumented time_submitted sort and client-side checks in USD."},
+			{"topic": "Search open postings", "insight": "One command over the active-projects endpoint with the projections already chosen."},
+			{"topic": "One posting in full", "insight": "The raw endpoint needs five projection flags to return these fields together."},
+			{"topic": "Bids on a posting, with timing", "insight": "Sealed bids come back with amount 0; they are counted and kept out of the price statistics."},
 			{"topic": "Finding stale work", "insight": "Use the stale command or sql query to find items not updated recently. More reliable than scanning list results manually."},
 			{"topic": "Load analysis", "insight": "When analyzing team workload, filter by assignee and status. Raw counts without status filtering are misleading."},
 			{"topic": "Bulk operations", "insight": "For bulk status changes, prefer update endpoints over delete+create. Most PM APIs track history on updates."},

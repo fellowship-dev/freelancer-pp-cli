@@ -30,6 +30,10 @@ type whichEntry struct {
 // Novel hero features come first (declaration-order ties); promoted
 // endpoint commands follow so natural-language queries can find them.
 var whichIndex = []whichEntry{
+	{Command: "fresh", Description: "List postings from the last N minutes, newest first, with age, bid count, average bid, budget and employer details, and keep only those that pass a rule: project type, budget range in USD, a share of the average bid, payment verified, bid count.", Group: "Reading the board as it moves", WhyItMatters: "Use it to watch the board without a signed-in session; add --explain to see which check each posting failed."},
+	{Command: "find", Description: "Search active postings by words, skills, language, type and budget with the same filters and output as fresh, without a time window.", Group: "Reading the board as it moves", WhyItMatters: "Use it when the question is about a topic instead of a moment."},
+	{Command: "project", Description: "Show one posting with its description, budget, bid count and average, the employer's country, reviews and payment verification, and whether only Preferred Freelancers may bid.", Group: "Reading the board as it moves", WhyItMatters: "Use it to read a posting found by fresh or find before deciding anything."},
+	{Command: "bids", Description: "List the bids on a posting with amount, minutes after posting and the bidder's reviews, plus average, median, lowest, highest, how many bids came in the first ten minutes and how many are sealed.", Group: "Reading the board as it moves", WhyItMatters: "Use it to see how contested a posting already is."},
 	{Command: "contests", Description: "Search contests that are open for entries", Group: "contests", WhyItMatters: "Search contests that are open for entries"}, // pp:which-promoted
 }
 
