@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-25)
 
 - Reprinted with a research file, so `fresh`, `find`, `project` and `bids` are recorded as the CLI's own commands and wired the way the press expects, one file each.
 - Removed a `jobs` command and `--wait` flags that did nothing: the generator had read Freelancer's `request_id` as an async job id.
